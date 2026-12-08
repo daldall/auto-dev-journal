@@ -15,7 +15,7 @@ use Throwable;
 
 class AutoGitPush extends Command
 {
-    protected $signature = 'git:auto-push {--slot= : Pilih slot manual 1-4}';
+    protected $signature = 'git:auto-push {--slot= : Pilih slot manual 1-5}';
 
     protected $description = 'Menjalankan Auto Dev Journal sesuai slot waktu WIB lalu commit & push otomatis ke GitHub';
 
@@ -48,7 +48,8 @@ class AutoGitPush extends Command
                 1 => $this->runAlgorithmSlot($now, $state),
                 2 => $this->runTechDigestSlot($now),
                 3 => $this->runTipSlot($now, $state),
-                4 => $this->runReadmeStatsSlot($now, $state),
+                4 => $this->runDailySummarySlot($now, $state),
+                5 => $this->runReadmeStatsSlot($now, $state),
             };
 
             $state['total_commits'] = (int) ($state['total_commits'] ?? 0) + 1;
@@ -69,12 +70,12 @@ class AutoGitPush extends Command
 
         if ($manualSlot !== null && $manualSlot !== '') {
             if (! ctype_digit((string) $manualSlot)) {
-                throw new RuntimeException('Opsi --slot harus berupa angka 1 sampai 4.');
+                throw new RuntimeException('Opsi --slot harus berupa angka 1 sampai 5.');
             }
 
             $slotNumber = (int) $manualSlot;
-            if ($slotNumber < 1 || $slotNumber > 4) {
-                throw new RuntimeException('Opsi --slot harus bernilai antara 1 sampai 4.');
+            if ($slotNumber < 1 || $slotNumber > 5) {
+                throw new RuntimeException('Opsi --slot harus bernilai antara 1 sampai 5.');
             }
 
             return $slotNumber;
@@ -83,10 +84,11 @@ class AutoGitPush extends Command
         $hour = $now->hour;
 
         return match (true) {
-            $hour >= 6 && $hour <= 10 => 1,
-            $hour >= 11 && $hour <= 14 => 2,
-            $hour >= 15 && $hour <= 18 => 3,
-            $hour >= 19 && $hour <= 23 => 4,
+            $hour >= 6 && $hour <= 9 => 1,
+            $hour >= 10 && $hour <= 12 => 2,
+            $hour >= 13 && $hour <= 15 => 3,
+            $hour >= 16 && $hour <= 18 => 4,
+            $hour >= 19 && $hour <= 23 => 5,
             default => null,
         };
     }
@@ -280,6 +282,68 @@ MARKDOWN;
     /**
      * @param  array<string, int>  $state
      */
+    private function runDailySummarySlot(CarbonImmutable $now, array $state): string
+    {
+        $datePrefix = $now->format('Y-m-d');
+        $fileName = "{$datePrefix}-daily-log.md";
+        $targetPath = base_path("notes/{$fileName}");
+
+        $todayAlgorithms = $this->findFilesForDate(base_path('algorithms'), $datePrefix);
+        $todayNotes = $this->findFilesForDate(base_path('notes'), $datePrefix, [$fileName]);
+        $todaySnippets = $this->findFilesForDate(base_path('snippets'), $datePrefix);
+
+        $todayEntries = [];
+        foreach ($todayAlgorithms as $file) {
+            $todayEntries[] = "- Algoritma: `algorithms/{$file}`";
+        }
+        foreach ($todayNotes as $file) {
+            $todayEntries[] = "- Catatan: `notes/{$file}`";
+        }
+        foreach ($todaySnippets as $file) {
+            $todayEntries[] = "- Snippet: `snippets/{$file}`";
+        }
+
+        if ($todayEntries === []) {
+            $todayEntries[] = '- Belum ada file materi lain yang tercatat hari ini.';
+        }
+
+        $quote = $this->resolveDailyQuote($now);
+        $algorithmCount = $this->countContentFiles(base_path('algorithms'));
+        $noteCount = $this->countContentFiles(base_path('notes'));
+        $snippetCount = $this->countContentFiles(base_path('snippets'));
+        $nextTotalCommits = (int) ($state['total_commits'] ?? 0) + 1;
+
+        $lines = [
+            "# Daily Dev Log — {$now->format('d M Y')}",
+            '',
+            "> Rekap belajar otomatis pada {$now->format('d M Y H:i:s')} WIB.",
+            '',
+            '## Aktivitas Hari Ini',
+            '',
+            ...$todayEntries,
+            '',
+            '## Ringkasan Progres',
+            '',
+            "- Total file algoritma: **{$algorithmCount}**",
+            "- Total file catatan: **{$noteCount}**",
+            "- Total file snippet: **{$snippetCount}**",
+            "- Total auto-commits (termasuk log ini): **{$nextTotalCommits}**",
+            '',
+            '## Catatan Singkat',
+            '',
+            "> {$quote}",
+            '',
+        ];
+
+        File::put($targetPath, implode("\n", $lines));
+        $this->info("Daily log disimpan: notes/{$fileName}");
+
+        return "add daily log {$datePrefix}";
+    }
+
+    /**
+     * @param  array<string, int>  $state
+     */
     private function runReadmeStatsSlot(CarbonImmutable $now, array $state): string
     {
         $algorithmCount = $this->countContentFiles(base_path('algorithms'));
@@ -291,14 +355,14 @@ MARKDOWN;
         $readmeContent = <<<MARKDOWN
 # Auto Dev Journal & Git Pusher
 
-Jurnal belajar pemrograman otomatis berbasis **Laravel 11 (PHP 8.4)** dan **GitHub Actions** yang berjalan 4 kali sehari tanpa AI/LLM API (0 token) dan tanpa server/VPS.
+Jurnal belajar pemrograman otomatis berbasis **Laravel 11 (PHP 8.4)** dan **GitHub Actions** yang berjalan 5 kali sehari tanpa AI/LLM API (0 token) dan tanpa server/VPS.
 
 ## Statistik Kontribusi
 
 | Kategori | Direktori | Jumlah File |
 | --- | --- | ---: |
 | Algoritma PHP 8.4 | `algorithms/` | {$algorithmCount} |
-| Tech Digest (HackerNews) | `notes/` | {$noteCount} |
+| Tech Digest & Daily Log | `notes/` | {$noteCount} |
 | Code Snippets & Tips | `snippets/` | {$snippetCount} |
 | **Total File Kontribusi** | — | **{$totalContributions}** |
 | **Total Auto-Commits** | — | **{$nextTotalCommits}** |
@@ -309,10 +373,11 @@ Jurnal belajar pemrograman otomatis berbasis **Laravel 11 (PHP 8.4)** dan **GitH
 
 | Slot | Rentang Waktu (WIB) | Cron (UTC) | Aktivitas |
 | --- | --- | --- | --- |
-| Slot 1 | 06:00 – 10:59 | `0 1 * * *` (08:00 WIB) | Menambahkan solusi algoritma PHP 8.4 |
-| Slot 2 | 11:00 – 14:59 | `0 5 * * *` (12:00 WIB) | Mengambil 5 berita teratas HackerNews |
-| Slot 3 | 15:00 – 18:59 | `0 9 * * *` (16:00 WIB) | Menambahkan snippet Laravel 11 / PHP 8.4 / Python |
-| Slot 4 | 19:00 – 23:59 | `0 13 * * *` (20:00 WIB) | Memperbarui statistik `README.md` |
+| Slot 1 | 06:00 – 09:59 | `0 1 * * *` (08:00 WIB) | Menambahkan solusi algoritma PHP 8.4 |
+| Slot 2 | 10:00 – 12:59 | `0 4 * * *` (11:00 WIB) | Mengambil 5 berita teratas HackerNews |
+| Slot 3 | 13:00 – 15:59 | `0 7 * * *` (14:00 WIB) | Menambahkan snippet Laravel 11 / PHP 8.4 / Python |
+| Slot 4 | 16:00 – 18:59 | `0 10 * * *` (17:00 WIB) | Membuat ringkasan daily dev log |
+| Slot 5 | 19:00 – 23:59 | `0 14 * * *` (21:00 WIB) | Memperbarui statistik `README.md` |
 
 MARKDOWN;
 
@@ -320,6 +385,55 @@ MARKDOWN;
         $this->info('README.md berhasil diperbarui dengan statistik terbaru.');
 
         return "update readme stats ({$totalContributions} files)";
+    }
+
+    /**
+     * @param  list<string>  $exclude
+     * @return list<string>
+     */
+    private function findFilesForDate(string $directory, string $datePrefix, array $exclude = []): array
+    {
+        if (! File::isDirectory($directory)) {
+            return [];
+        }
+
+        $matched = [];
+        foreach (File::files($directory) as $file) {
+            $name = $file->getFilename();
+            if (str_starts_with($name, "{$datePrefix}-") && ! in_array($name, $exclude, true)) {
+                $matched[] = $name;
+            }
+        }
+
+        sort($matched);
+
+        return $matched;
+    }
+
+    private function resolveDailyQuote(CarbonImmutable $now): string
+    {
+        $fallbackQuotes = [
+            'Konsistensi kecil setiap hari mengalahkan maraton sesekali.',
+            'Kode yang mudah dibaca hari ini adalah investasi waktu untuk dirimu bulan depan.',
+            'Pahami masalahnya dengan jelas sebelum menulis baris kode pertama.',
+            'Refactor bertahap menjaga kode tetap sehat tanpa mengganggu pengiriman fitur.',
+            'Automasi tugas berulang membebaskan fokus untuk masalah yang lebih bermakna.',
+        ];
+
+        try {
+            $response = Http::timeout(5)
+                ->withHeaders(['User-Agent' => 'auto-dev-journal'])
+                ->get('https://api.github.com/zen');
+
+            $zen = trim($response->body());
+            if ($response->successful() && $zen !== '') {
+                return $zen;
+            }
+        } catch (Throwable) {
+            // Gunakan fallback lokal saat API eksternal tidak tersedia.
+        }
+
+        return $fallbackQuotes[$now->dayOfYear % count($fallbackQuotes)];
     }
 
     private function countContentFiles(string $directory): int

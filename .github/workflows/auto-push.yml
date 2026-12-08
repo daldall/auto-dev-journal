@@ -2,12 +2,12 @@ name: Auto Dev Journal & Git Pusher
 
 on:
   schedule:
-    # 01:00, 05:00, 09:00, 13:00 UTC = 08:00, 12:00, 16:00, 20:00 WIB (UTC+7)
-    - cron: '0 1,5,9,13 * * *'
+    # 01:00, 04:00, 07:00, 10:00, 14:00 UTC = 08:00, 11:00, 14:00, 17:00, 21:00 WIB (UTC+7)
+    - cron: '0 1,4,7,10,14 * * *'
   workflow_dispatch:
     inputs:
       slot:
-        description: 'Pilih slot manual (1-4), kosongkan untuk deteksi otomatis jam WIB'
+        description: 'Pilih slot manual (1-5), kosongkan untuk deteksi otomatis jam WIB'
         required: false
         default: ''
         type: string
