@@ -15,9 +15,9 @@ use Throwable;
 
 class AutoGitPush extends Command
 {
-    protected $signature = 'git:auto-push {--slot= : Pilih slot manual 1-5}';
+    protected $signature = 'git:auto-push {--slot= : Pilih slot manual 1-8}';
 
-    protected $description = 'Menjalankan Auto Dev Journal sesuai slot waktu WIB lalu commit & push otomatis ke GitHub';
+    protected $description = 'Menjalankan Auto Dev Journal (6-8 kali sehari selang-seling) lalu commit & push otomatis ke GitHub';
 
     private const TIMEZONE = 'Asia/Jakarta';
 
@@ -25,7 +25,9 @@ class AutoGitPush extends Command
     {
         try {
             $now = CarbonImmutable::now(self::TIMEZONE);
-            $slot = $this->resolveSlot($now);
+            $manualSlot = $this->option('slot');
+            $isManual = $manualSlot !== null && $manualSlot !== '';
+            $slot = $this->resolveSlot($now, $manualSlot);
 
             if ($slot === null) {
                 $this->warn("Waktu saat ini ({$now->format('H:i')} WIB) berada di luar jadwal aktif (06:00-23:59). Tidak ada slot yang dijalankan.");
@@ -33,7 +35,16 @@ class AutoGitPush extends Command
                 return self::SUCCESS;
             }
 
-            $this->info("Menjalankan Slot {$slot} pada {$now->format('Y-m-d H:i:s')} WIB...");
+            $dailyTarget = $this->resolveDailyTarget($now);
+            $skippedSlots = $this->resolveSkippedSlots($now, $dailyTarget);
+
+            if (! $isManual && in_array($slot, $skippedSlots, true)) {
+                $this->info("Target hari ini {$dailyTarget} push. Slot {$slot} dilewati sesuai rotasi harian.");
+
+                return self::SUCCESS;
+            }
+
+            $this->info("Menjalankan Slot {$slot} (target hari ini: {$dailyTarget} push) pada {$now->format('Y-m-d H:i:s')} WIB...");
 
             $this->ensureDirectoriesExist();
 
@@ -45,11 +56,11 @@ class AutoGitPush extends Command
             ]);
 
             $commitDescription = match ($slot) {
-                1 => $this->runAlgorithmSlot($now, $state),
-                2 => $this->runTechDigestSlot($now),
-                3 => $this->runTipSlot($now, $state),
-                4 => $this->runDailySummarySlot($now, $state),
-                5 => $this->runReadmeStatsSlot($now, $state),
+                1, 4, 6 => $this->runAlgorithmSlot($now, $state),
+                2, 5 => $this->runTipSlot($now, $state),
+                3 => $this->runTechDigestSlot($now),
+                7 => $this->runDailySummarySlot($now, $state),
+                8 => $this->runReadmeStatsSlot($now, $state, $dailyTarget),
             };
 
             $state['total_commits'] = (int) ($state['total_commits'] ?? 0) + 1;
@@ -64,18 +75,16 @@ class AutoGitPush extends Command
         }
     }
 
-    private function resolveSlot(CarbonImmutable $now): ?int
+    private function resolveSlot(CarbonImmutable $now, mixed $manualSlot): ?int
     {
-        $manualSlot = $this->option('slot');
-
         if ($manualSlot !== null && $manualSlot !== '') {
             if (! ctype_digit((string) $manualSlot)) {
-                throw new RuntimeException('Opsi --slot harus berupa angka 1 sampai 5.');
+                throw new RuntimeException('Opsi --slot harus berupa angka 1 sampai 8.');
             }
 
             $slotNumber = (int) $manualSlot;
-            if ($slotNumber < 1 || $slotNumber > 5) {
-                throw new RuntimeException('Opsi --slot harus bernilai antara 1 sampai 5.');
+            if ($slotNumber < 1 || $slotNumber > 8) {
+                throw new RuntimeException('Opsi --slot harus bernilai antara 1 sampai 8.');
             }
 
             return $slotNumber;
@@ -84,13 +93,66 @@ class AutoGitPush extends Command
         $hour = $now->hour;
 
         return match (true) {
-            $hour >= 6 && $hour <= 9 => 1,
-            $hour >= 10 && $hour <= 12 => 2,
-            $hour >= 13 && $hour <= 15 => 3,
-            $hour >= 16 && $hour <= 18 => 4,
-            $hour >= 19 && $hour <= 23 => 5,
+            $hour >= 6 && $hour <= 8 => 1,
+            $hour >= 9 && $hour <= 10 => 2,
+            $hour >= 11 && $hour <= 12 => 3,
+            $hour >= 13 && $hour <= 14 => 4,
+            $hour >= 15 && $hour <= 16 => 5,
+            $hour >= 17 && $hour <= 18 => 6,
+            $hour >= 19 && $hour <= 20 => 7,
+            $hour >= 21 && $hour <= 23 => 8,
             default => null,
         };
+    }
+
+    private function resolveDailyTarget(CarbonImmutable $now): int
+    {
+        $options = [6, 7, 8];
+        $dayOfMonth = $now->day;
+        $monthPrefix = $now->format('Y-m');
+
+        $previous = $options[(crc32("{$monthPrefix}-01") & 0x7FFFFFFF) % count($options)];
+
+        if ($dayOfMonth === 1) {
+            return $previous;
+        }
+
+        for ($day = 2; $day <= $dayOfMonth; $day++) {
+            $dateKey = sprintf('%s-%02d', $monthPrefix, $day);
+            $remaining = array_values(array_filter(
+                $options,
+                static fn (int $value): bool => $value !== $previous
+            ));
+            $previous = $remaining[(crc32($dateKey) & 0x7FFFFFFF) % count($remaining)];
+        }
+
+        return $previous;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function resolveSkippedSlots(CarbonImmutable $now, int $dailyTarget): array
+    {
+        $skipCount = max(0, 8 - $dailyTarget);
+        if ($skipCount === 0) {
+            return [];
+        }
+
+        $datePrefix = $now->format('Y-m-d');
+        $candidates = [1, 2, 3, 4, 5, 6, 7];
+
+        usort($candidates, static function (int $a, int $b) use ($datePrefix): int {
+            $hashA = hash('crc32b', "{$datePrefix}-slot-{$a}");
+            $hashB = hash('crc32b', "{$datePrefix}-slot-{$b}");
+
+            return $hashA <=> $hashB;
+        });
+
+        $skipped = array_slice($candidates, 0, $skipCount);
+        sort($skipped);
+
+        return $skipped;
     }
 
     private function ensureDirectoriesExist(): void
@@ -344,7 +406,7 @@ MARKDOWN;
     /**
      * @param  array<string, int>  $state
      */
-    private function runReadmeStatsSlot(CarbonImmutable $now, array $state): string
+    private function runReadmeStatsSlot(CarbonImmutable $now, array $state, int $dailyTarget): string
     {
         $algorithmCount = $this->countContentFiles(base_path('algorithms'));
         $noteCount = $this->countContentFiles(base_path('notes'));
@@ -355,7 +417,7 @@ MARKDOWN;
         $readmeContent = <<<MARKDOWN
 # Auto Dev Journal & Git Pusher
 
-Jurnal belajar pemrograman otomatis berbasis **Laravel 11 (PHP 8.4)** dan **GitHub Actions** yang berjalan 5 kali sehari tanpa AI/LLM API (0 token) dan tanpa server/VPS.
+Jurnal belajar pemrograman otomatis berbasis **Laravel 11 (PHP 8.4)** dan **GitHub Actions** yang berjalan 6–8 kali sehari secara selang-seling tanpa AI/LLM API (0 token) dan tanpa server/VPS.
 
 ## Statistik Kontribusi
 
@@ -367,17 +429,21 @@ Jurnal belajar pemrograman otomatis berbasis **Laravel 11 (PHP 8.4)** dan **GitH
 | **Total File Kontribusi** | — | **{$totalContributions}** |
 | **Total Auto-Commits** | — | **{$nextTotalCommits}** |
 
+**Target hari ini:** {$dailyTarget} push  
 **Terakhir diperbarui:** {$now->format('d M Y, H:i:s')} WIB
 
 ## Jadwal Eksekusi Otomatis
 
 | Slot | Rentang Waktu (WIB) | Cron (UTC) | Aktivitas |
 | --- | --- | --- | --- |
-| Slot 1 | 06:00 – 09:59 | `0 1 * * *` (08:00 WIB) | Menambahkan solusi algoritma PHP 8.4 |
-| Slot 2 | 10:00 – 12:59 | `0 4 * * *` (11:00 WIB) | Mengambil 5 berita teratas HackerNews |
-| Slot 3 | 13:00 – 15:59 | `0 7 * * *` (14:00 WIB) | Menambahkan snippet Laravel 11 / PHP 8.4 / Python |
-| Slot 4 | 16:00 – 18:59 | `0 10 * * *` (17:00 WIB) | Membuat ringkasan daily dev log |
-| Slot 5 | 19:00 – 23:59 | `0 14 * * *` (21:00 WIB) | Memperbarui statistik `README.md` |
+| Slot 1 | 06:00 – 08:59 | `0 0 * * *` (07:00 WIB) | Menambahkan solusi algoritma PHP 8.4 |
+| Slot 2 | 09:00 – 10:59 | `0 2 * * *` (09:00 WIB) | Menambahkan snippet Laravel 11 / PHP 8.4 / Python |
+| Slot 3 | 11:00 – 12:59 | `0 4 * * *` (11:00 WIB) | Mengambil 5 berita teratas HackerNews |
+| Slot 4 | 13:00 – 14:59 | `0 6 * * *` (13:00 WIB) | Menambahkan solusi algoritma PHP 8.4 |
+| Slot 5 | 15:00 – 16:59 | `0 8 * * *` (15:00 WIB) | Menambahkan snippet Laravel 11 / PHP 8.4 / Python |
+| Slot 6 | 17:00 – 18:59 | `0 10 * * *` (17:00 WIB) | Menambahkan solusi algoritma PHP 8.4 |
+| Slot 7 | 19:00 – 20:59 | `0 12 * * *` (19:00 WIB) | Membuat ringkasan daily dev log |
+| Slot 8 | 21:00 – 23:59 | `0 14 * * *` (21:00 WIB) | Memperbarui statistik `README.md` (selalu aktif) |
 
 MARKDOWN;
 
