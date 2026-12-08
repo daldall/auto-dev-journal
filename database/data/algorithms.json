@@ -1,0 +1,82 @@
+[
+  {
+    "slug": "two-sum",
+    "title": "Two Sum",
+    "difficulty": "Easy",
+    "complexity": "Time: O(n) | Space: O(n)",
+    "description": "Diberikan array bilangan bulat $nums dan bilangan bulat $target, temukan dua indeks berbeda sehingga penjumlahan kedua elemennya sama dengan $target.",
+    "code": "/**\n * @param  array<int, int>  $nums\n * @return array{0: int, 1: int}|null\n */\nfunction twoSum(array $nums, int $target): ?array\n{\n    $seen = [];\n\n    foreach ($nums as $index => $num) {\n        $complement = $target - $num;\n\n        if (array_key_exists($complement, $seen)) {\n            return [$seen[$complement], $index];\n        }\n\n        $seen[$num] = $index;\n    }\n\n    return null;\n}"
+  },
+  {
+    "slug": "binary-search",
+    "title": "Binary Search",
+    "difficulty": "Easy",
+    "complexity": "Time: O(log n) | Space: O(1)",
+    "description": "Cari indeks dari elemen $target di dalam array terurut menaik $nums. Kembalikan -1 jika tidak ditemukan.",
+    "code": "/**\n * @param  list<int>  $nums\n */\nfunction binarySearch(array $nums, int $target): int\n{\n    $left = 0;\n    $right = count($nums) - 1;\n\n    while ($left <= $right) {\n        $mid = $left + intdiv($right - $left, 2);\n\n        if ($nums[$mid] === $target) {\n            return $mid;\n        }\n\n        if ($nums[$mid] < $target) {\n            $left = $mid + 1;\n        } else {\n            $right = $mid - 1;\n        }\n    }\n\n    return -1;\n}"
+  },
+  {
+    "slug": "valid-parentheses",
+    "title": "Valid Parentheses",
+    "difficulty": "Easy",
+    "complexity": "Time: O(n) | Space: O(n)",
+    "description": "Tentukan apakah string yang hanya berisi karakter '(', ')', '{', '}', '[' dan ']' memiliki pasangan kurung yang valid dan tertutup dengan urutan yang benar.",
+    "code": "function isValidParentheses(string $input): bool\n{\n    $stack = [];\n    $pairs = [\n        ')' => '(',\n        '}' => '{',\n        ']' => '[',\n    ];\n\n    $length = strlen($input);\n    for ($i = 0; $i < $length; $i++) {\n        $char = $input[$i];\n\n        if (! isset($pairs[$char])) {\n            $stack[] = $char;\n            continue;\n        }\n\n        if ($stack === [] || array_pop($stack) !== $pairs[$char]) {\n            return false;\n        }\n    }\n\n    return $stack === [];\n}"
+  },
+  {
+    "slug": "merge-intervals",
+    "title": "Merge Overlapping Intervals",
+    "difficulty": "Medium",
+    "complexity": "Time: O(n log n) | Space: O(n)",
+    "description": "Diberikan kumpulan interval [start, end], gabungkan semua interval yang saling tumpang tindih dan kembalikan daftar interval yang tidak saling bertumpuk.",
+    "code": "/**\n * @param  list<array{0: int, 1: int}>  $intervals\n * @return list<array{0: int, 1: int}>\n */\nfunction mergeIntervals(array $intervals): array\n{\n    if ($intervals === []) {\n        return [];\n    }\n\n    usort($intervals, static fn (array $a, array $b): int => $a[0] <=> $b[0]);\n\n    $merged = [$intervals[0]];\n    $total = count($intervals);\n\n    for ($i = 1; $i < $total; $i++) {\n        $lastIndex = count($merged) - 1;\n        [$currentStart, $currentEnd] = $intervals[$i];\n\n        if ($currentStart <= $merged[$lastIndex][1]) {\n            $merged[$lastIndex][1] = max($merged[$lastIndex][1], $currentEnd);\n        } else {\n            $merged[] = [$currentStart, $currentEnd];\n        }\n    }\n\n    return $merged;\n}"
+  },
+  {
+    "slug": "maximum-subarray-kadane",
+    "title": "Maximum Subarray (Kadane's Algorithm)",
+    "difficulty": "Medium",
+    "complexity": "Time: O(n) | Space: O(1)",
+    "description": "Temukan jumlah terbesar dari subarray berurutan (minimal 1 elemen) di dalam array bilangan bulat $nums menggunakan algoritma Kadane.",
+    "code": "/**\n * @param  non-empty-list<int>  $nums\n */\nfunction maxSubArray(array $nums): int\n{\n    $currentSum = $nums[0];\n    $bestSum = $nums[0];\n    $count = count($nums);\n\n    for ($i = 1; $i < $count; $i++) {\n        $currentSum = max($nums[$i], $currentSum + $nums[$i]);\n        $bestSum = max($bestSum, $currentSum);\n    }\n\n    return $bestSum;\n}"
+  },
+  {
+    "slug": "lru-cache",
+    "title": "LRU Cache",
+    "difficulty": "Medium",
+    "complexity": "Time: O(1) per operasi | Space: O(capacity)",
+    "description": "Implementasikan struktur data Least Recently Used (LRU) Cache dengan kapasitas tetap yang mendukung operasi get(key) dan put(key, value) secara efisien.",
+    "code": "final class LruCache\n{\n    /** @var array<int|string, mixed> */\n    private array $items = [];\n\n    public function __construct(\n        private readonly int $capacity,\n    ) {\n        if ($this->capacity <= 0) {\n            throw new InvalidArgumentException('Capacity must be greater than zero.');\n        }\n    }\n\n    public function get(int|string $key): mixed\n    {\n        if (! array_key_exists($key, $this->items)) {\n            return null;\n        }\n\n        $value = $this->items[$key];\n        unset($this->items[$key]);\n        $this->items[$key] = $value;\n\n        return $value;\n    }\n\n    public function put(int|string $key, mixed $value): void\n    {\n        if (array_key_exists($key, $this->items)) {\n            unset($this->items[$key]);\n        } elseif (count($this->items) >= $this->capacity) {\n            $oldestKey = array_key_first($this->items);\n            if ($oldestKey !== null) {\n                unset($this->items[$oldestKey]);\n            }\n        }\n\n        $this->items[$key] = $value;\n    }\n}"
+  },
+  {
+    "slug": "bfs-shortest-path",
+    "title": "BFS Shortest Path in Unweighted Graph",
+    "difficulty": "Medium",
+    "complexity": "Time: O(V + E) | Space: O(V)",
+    "description": "Hitung jarak langkah terpendek dari node $start ke node $target pada graph tak berbobot menggunakan Breadth-First Search (BFS).",
+    "code": "/**\n * @param  array<string, list<string>>  $graph\n */\nfunction shortestPathBfs(array $graph, string $start, string $target): int\n{\n    if ($start === $target) {\n        return 0;\n    }\n\n    $queue = new SplQueue();\n    $queue->enqueue([$start, 0]);\n    $visited = [$start => true];\n\n    while (! $queue->isEmpty()) {\n        /** @var array{0: string, 1: int} $entry */\n        $entry = $queue->dequeue();\n        [$node, $distance] = $entry;\n\n        foreach ($graph[$node] ?? [] as $neighbor) {\n            if ($neighbor === $target) {\n                return $distance + 1;\n            }\n\n            if (! isset($visited[$neighbor])) {\n                $visited[$neighbor] = true;\n                $queue->enqueue([$neighbor, $distance + 1]);\n            }\n        }\n    }\n\n    return -1;\n}"
+  },
+  {
+    "slug": "top-k-frequent-elements",
+    "title": "Top K Frequent Elements",
+    "difficulty": "Medium",
+    "complexity": "Time: O(n log n) | Space: O(n)",
+    "description": "Kembalikan $k elemen yang paling sering muncul dari sebuah array bilangan bulat $nums.",
+    "code": "/**\n * @param  list<int>  $nums\n * @return list<int>\n */\nfunction topKFrequent(array $nums, int $k): array\n{\n    if ($k <= 0 || $nums === []) {\n        return [];\n    }\n\n    $frequencies = array_count_values($nums);\n    $heap = new SplPriorityQueue();\n\n    foreach ($frequencies as $num => $freq) {\n        $heap->insert($num, $freq);\n    }\n\n    $result = [];\n    while (! $heap->isEmpty() && count($result) < $k) {\n        $result[] = (int) $heap->extract();\n    }\n\n    return $result;\n}"
+  },
+  {
+    "slug": "coin-change-dp",
+    "title": "Coin Change (Dynamic Programming)",
+    "difficulty": "Medium",
+    "complexity": "Time: O(amount * coins) | Space: O(amount)",
+    "description": "Hitung jumlah koin minimum yang dibutuhkan untuk membentuk nominal $amount menggunakan pecahan koin pada $coins. Kembalikan -1 jika tidak memungkinkan.",
+    "code": "/**\n * @param  list<int>  $coins\n */\nfunction coinChange(array $coins, int $amount): int\n{\n    if ($amount < 0) {\n        return -1;\n    }\n\n    $infinity = $amount + 1;\n    $dp = array_fill(0, $amount + 1, $infinity);\n    $dp[0] = 0;\n\n    for ($current = 1; $current <= $amount; $current++) {\n        foreach ($coins as $coin) {\n            if ($coin > 0 && $coin <= $current) {\n                $dp[$current] = min($dp[$current], $dp[$current - $coin] + 1);\n            }\n        }\n    }\n\n    return $dp[$amount] > $amount ? -1 : $dp[$amount];\n}"
+  },
+  {
+    "slug": "longest-substring-without-repeating",
+    "title": "Longest Substring Without Repeating Characters",
+    "difficulty": "Medium",
+    "complexity": "Time: O(n) | Space: O(min(n, alphabet))",
+    "description": "Cari panjang substring terpanjang dari string $text yang tidak memiliki karakter berulang menggunakan teknik sliding window.",
+    "code": "function lengthOfLongestSubstring(string $text): int\n{\n    $lastSeen = [];\n    $left = 0;\n    $maxLength = 0;\n    $length = strlen($text);\n\n    for ($right = 0; $right < $length; $right++) {\n        $char = $text[$right];\n\n        if (isset($lastSeen[$char]) && $lastSeen[$char] >= $left) {\n            $left = $lastSeen[$char] + 1;\n        }\n\n        $lastSeen[$char] = $right;\n        $maxLength = max($maxLength, $right - $left + 1);\n    }\n\n    return $maxLength;\n}"
+  }
+]

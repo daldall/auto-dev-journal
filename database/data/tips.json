@@ -1,0 +1,72 @@
+[
+  {
+    "slug": "php84-array-find-dan-array-any",
+    "title": "Menggunakan array_find() dan array_any() di PHP 8.4",
+    "category": "PHP 8.4",
+    "explanation": "PHP 8.4 menambahkan fungsi bawaan array_find(), array_find_key(), array_any(), dan array_all() sehingga pencarian elemen array tidak lagi membutuhkan loop manual atau array_filter() yang memboroskan iterasi.",
+    "code": "<?php\n\ndeclare(strict_types=1);\n\n$users = [\n    ['name' => 'Afdal', 'role' => 'member', 'active' => true],\n    ['name' => 'Bima', 'role' => 'admin', 'active' => true],\n    ['name' => 'Citra', 'role' => 'editor', 'active' => false],\n];\n\n$firstAdmin = array_find(\n    $users,\n    static fn (array $user): bool => $user['role'] === 'admin'\n);\n\n$hasInactive = array_any(\n    $users,\n    static fn (array $user): bool => ! $user['active']\n);"
+  },
+  {
+    "slug": "php84-property-hooks",
+    "title": "Validasi dan Transformasi Otomatis dengan Property Hooks PHP 8.4",
+    "category": "PHP 8.4",
+    "explanation": "Property hooks memungkinkan logika get dan set ditulis langsung pada properti class tanpa boilerplate getter/setter tradisional.",
+    "code": "<?php\n\ndeclare(strict_types=1);\n\nclass UserProfile\n{\n    public string $email {\n        set (string $value) {\n            if (! filter_var($value, FILTER_VALIDATE_EMAIL)) {\n                throw new InvalidArgumentException('Format email tidak valid.');\n            }\n            $this->email = strtolower(trim($value));\n        }\n    }\n\n    public function __construct(string $email)\n    {\n        $this->email = $email;\n    }\n}"
+  },
+  {
+    "slug": "php84-asymmetric-visibility",
+    "title": "Asymmetric Visibility di PHP 8.4 untuk Enkapsulasi Bersih",
+    "category": "PHP 8.4",
+    "explanation": "Dengan sintaks `public private(set)`, properti bisa dibaca secara publik dari luar class tetapi hanya dapat diubah dari dalam class itu sendiri.",
+    "code": "<?php\n\ndeclare(strict_types=1);\n\nclass OrderCounter\n{\n    public function __construct(\n        public private(set) int $totalProcessed = 0,\n    ) {}\n\n    public function increment(): void\n    {\n        $this->totalProcessed++;\n    }\n}"
+  },
+  {
+    "slug": "laravel11-routing-dan-middleware-bootstrap",
+    "title": "Registrasi Middleware Alias di bootstrap/app.php Laravel 11",
+    "category": "Laravel 11",
+    "explanation": "Laravel 11 menghapus app/Http/Kernel.php dan memusatkan konfigurasi middleware, exception, serta routing langsung di bootstrap/app.php.",
+    "code": "<?php\n\nuse App\\Http\\Middleware\\EnsureUserIsAdmin;\nuse Illuminate\\Foundation\\Application;\nuse Illuminate\\Foundation\\Configuration\\Middleware;\n\nreturn Application::configure(basePath: dirname(__DIR__))\n    ->withRouting(\n        web: __DIR__.'/../routes/web.php',\n        commands: __DIR__.'/../routes/console.php',\n    )\n    ->withMiddleware(function (Middleware $middleware): void {\n        $middleware->alias([\n            'admin' => EnsureUserIsAdmin::class,\n        ]);\n    })\n    ->create();"
+  },
+  {
+    "slug": "laravel11-http-pool-dan-retry",
+    "title": "Request Paralel dan Retry Otomatis dengan Http::pool() Laravel 11",
+    "category": "Laravel 11",
+    "explanation": "Gunakan Http::pool() ketika harus memanggil beberapa endpoint eksternal secara bersamaan agar total latency tidak menumpuk secara sekuensial.",
+    "code": "<?php\n\nuse Illuminate\\Http\\Client\\Pool;\nuse Illuminate\\Support\\Facades\\Http;\n\n$responses = Http::pool(fn (Pool $pool): array => [\n    $pool->as('hn')->timeout(10)->retry(2, 300)->get('https://hacker-news.firebaseio.com/v0/topstories.json'),\n    $pool->as('github')->timeout(10)->retry(2, 300)->get('https://api.github.com/zen'),\n]);\n\n$topStories = $responses['hn']->successful() ? $responses['hn']->json() : [];"
+  },
+  {
+    "slug": "laravel11-eloquent-casts-method",
+    "title": "Mendefinisikan Casting Model dengan Method casts() di Laravel 11",
+    "category": "Laravel 11",
+    "explanation": "Laravel 11 merekomendasikan method protected function casts(): array dibanding properti $casts sehingga kita bisa memanggil static method atau enum casting secara dinamis.",
+    "code": "<?php\n\nnamespace App\\Models;\n\nuse App\\Enums\\OrderStatus;\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass Order extends Model\n{\n    protected function casts(): array\n    {\n        return [\n            'status' => OrderStatus::class,\n            'metadata' => 'array',\n            'paid_at' => 'immutable_datetime',\n        ];\n    }\n}"
+  },
+  {
+    "slug": "laravel11-context-facade-logging",
+    "title": "Pelacakan Request & Queue Job dengan Facade Context Laravel 11",
+    "category": "Laravel 11",
+    "explanation": "Facade Context menyimpan metadata (seperti trace_id atau user_id) yang otomatis ikut terbawa ke seluruh log dan queued job selama siklus request.",
+    "code": "<?php\n\nuse Illuminate\\Support\\Facades\\Context;\nuse Illuminate\\Support\\Facades\\Log;\nuse Illuminate\\Support\\Str;\n\nContext::add('trace_id', (string) Str::uuid());\nContext::addHidden('internal_actor', 'auto-journal');\n\nLog::info('Proses sinkronisasi jurnal dimulai.');"
+  },
+  {
+    "slug": "python-dataclass-slots-frozen",
+    "title": "Hemat Memori dan Immutable Data dengan @dataclass(frozen=True, slots=True)",
+    "category": "Python",
+    "explanation": "Mengaktifkan slots=True pada dataclass mencegah pembuatan __dict__ per instance sehingga penggunaan RAM jauh lebih efisien untuk objek dalam jumlah besar.",
+    "code": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True, slots=True)\nclass JournalEntry:\n    slug: str\n    title: str\n    category: str\n\n\nentry = JournalEntry(\n    slug=\"two-sum\",\n    title=\"Two Sum\",\n    category=\"Algorithm\",\n)\nprint(entry.title)"
+  },
+  {
+    "slug": "python-pathlib-rglob",
+    "title": "Manipulasi Path dan Pencarian File Modern dengan pathlib.Path",
+    "category": "Python",
+    "explanation": "Modul pathlib menggantikan os.path dengan API berbasis objek yang lebih terbaca, aman lintas OS, dan mendukung globbing rekursif secara ringkas.",
+    "code": "from pathlib import Path\n\nbase_dir = Path(\"algorithms\")\nphp_files = sorted(base_dir.rglob(\"*.php\"))\n\nfor file_path in php_files:\n    print(f\"{file_path.stem}: {file_path.stat().st_size} bytes\")"
+  },
+  {
+    "slug": "python-asyncio-taskgroup",
+    "title": "Konkurensi Terstruktur dengan asyncio.TaskGroup di Python",
+    "category": "Python",
+    "explanation": "asyncio.TaskGroup (Python 3.11+) memastikan seluruh task anak selesai atau dibatalkan secara aman ketika salah satu task melempar exception.",
+    "code": "import asyncio\n\n\nasync def fetch_item(item_id: int) -> str:\n    await asyncio.sleep(0.1)\n    return f\"item-{item_id}\"\n\n\nasync def main() -> None:\n    async with asyncio.TaskGroup() as group:\n        tasks = [group.create_task(fetch_item(i)) for i in range(1, 6)]\n\n    results = [task.result() for task in tasks]\n    print(results)\n\n\nasyncio.run(main())"
+  }
+]

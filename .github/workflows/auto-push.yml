@@ -1,0 +1,52 @@
+name: Auto Dev Journal & Git Pusher
+
+on:
+  schedule:
+    # 01:00, 05:00, 09:00, 13:00 UTC = 08:00, 12:00, 16:00, 20:00 WIB (UTC+7)
+    - cron: '0 1,5,9,13 * * *'
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Pilih slot manual (1-4), kosongkan untuk deteksi otomatis jam WIB'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  auto-journal:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, xml, curl, json
+          tools: composer:v2
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-dev
+
+      - name: Prepare environment file
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Configure Git bot identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Run Auto Git Push
+        run: |
+          if [ -n "${{ inputs.slot }}" ]; then
+            php artisan git:auto-push --slot="${{ inputs.slot }}"
+          else
+            php artisan git:auto-push
+          fi
